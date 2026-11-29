@@ -1,5 +1,14 @@
 [
   {
+    "id": "dbb6ec611c",
+    "at": "2026-11-29T15:34:03.729Z",
+    "who": "mark@thebrandinghouseusa.com",
+    "summary": "Cierre 2031-03-01 → 2031-03-02",
+    "kind": "closure",
+    "target": "faa759b0",
+    "before": null
+  },
+  {
     "id": "8c546522fb",
     "at": "2026-11-27T22:07:26.109Z",
     "who": "mark@thebrandinghouseusa.com",
