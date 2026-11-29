@@ -14,7 +14,7 @@
     "PANEL_ENV": "production",
     "PANEL_NAME": "Panel Ringo",
     "GITHUB_REPO": "thebrandinghouse/novo-ringo-bar",
-    "GITHUB_BRANCH": "cloudflare",
+    "GITHUB_BRANCH": "main",
     "SITE_TZ": "Europe/Madrid",
     "PANEL_EMAILS": "ringobaroe@gmail.com,mark@thebrandinghouseusa.com",
     "PANEL_MAIL_FROM": "Panel Ringo <panel@ringopizzeria.com>"
