@@ -1,5 +1,21 @@
 [
   {
+    "id": "d539f89b05",
+    "at": "2026-11-29T15:34:08.340Z",
+    "who": "mark@thebrandinghouseusa.com",
+    "summary": "Deshecho: Cierre 2031-03-01 → 2031-03-02",
+    "kind": "closure",
+    "target": "faa759b0",
+    "before": {
+      "id": "faa759b0",
+      "from": "2031-03-01",
+      "to": "2031-03-02",
+      "reason": "otro",
+      "msg_es": "Prueba del motor TBH (se deshace)",
+      "msg_en": "Engine test"
+    }
+  },
+  {
     "id": "dbb6ec611c",
     "at": "2026-11-29T15:34:03.729Z",
     "who": "mark@thebrandinghouseusa.com",
