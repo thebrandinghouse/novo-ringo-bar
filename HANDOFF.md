@@ -80,3 +80,15 @@ Last updated: 22 Nov 2026, by Hermy (TBH) for Mark Rasavong.
 - Pages: `src/components/Home.astro`, `src/components/Carta.astro`, `src/layouts/Base.astro`.
 - Panel: UI in `src/pages/panel/index.astro`; API in `src/pages/api/panel/[action].ts`, backed by `src/lib/server/{store,auth,mutations}.ts`.
 - Design source (mockups, approval boards): TBH workspace `tbh-design/ringo-pizzeria-v3/`.
+
+
+## Ordering add-on (TEST ONLY — branch `ordering`, not on www)
+- What: pick-up online orders (pay at counter for now; Stripe later, paying into the restaurant's own account). Glovo stays for delivery.
+- Test site: https://ringo-pedidos-test.wispy-snowflake-c9fb.workers.dev (Worker `ringo-pedidos-test`, noindex, PANEL_EMAILS = Mark only, ORDER_TEST_ANYTIME=1 ignores opening hours).
+- Code: `src/ordering/` (self-contained, reusable) + `src/data/ordering.json` (prep time, slot size, excluded items). Only built when `PUBLIC_ORDERING=1`; plain `npm run build` (production) is unchanged.
+- Storage: SQLite Durable Object `OrderBook` (binding ORDERS). Orders are never committed to git.
+- Customer: + on /carta → basket bar → sheet (time slot from hours/closures/sold-out, name, phone, optional email) → /pedido?o=&k= live status.
+- Owner: Panel → "Pedidos para recoger" → /panel/pedidos: sound alarm, Aceptar → Listo para recoger → Ya lo ha recogido, Rechazar with reason, Pausar (today only).
+- Prices are recomputed on the server from menu.json; rate limit 3 orders/phone/hour; same-origin checks; honeypot.
+- Deploy test: `set -a; . ~/.config/tbh-cloudflare/agency.env; set +a; npm run deploy:ordering-test`. Secrets in ~/.config/tbh-cloudflare/ringo-pedidos-test.secrets.env.
+- IMPORTANT: Workers Static Assets serves the 404 page to browser navigations on /api/* unless `assets.run_worker_first: ["/api/*"]` is set (breaks emailed panel login links). Set in the test config; production wrangler.jsonc needs the same one-line fix.

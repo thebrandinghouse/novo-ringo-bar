@@ -1,0 +1,97 @@
+---
+// Customer order page: /pedido?o=<id>&k=<key>. Live status, refreshes by itself.
+import "../../styles/base.css";
+import { getImage } from "astro:assets";
+import logo from "../../assets/site/logo.png";
+import { site } from "../../lib/data";
+import Icons from "../../components/Icons.astro";
+const lg = await getImage({ src: logo, width: 160, format: "png" });
+const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(site.name + ", " + site.address.street + ", " + site.address.city)}`;
+const D = { phone: site.phone, phoneDisplay: site.phoneDisplay, street: site.address.street, maps };
+---
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tu pedido · {site.name}</title><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#FBF7F0">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/fraunces.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body class="pd">
+<Icons />
+<main class="pd-w">
+  <a href="/carta" class="pd-logo"><img src={lg.src} alt={site.name} width="80" height="84"></a>
+  <div id="pd" aria-live="polite"><p class="pd-load">Cargando tu pedido…</p></div>
+</main>
+<script is:inline define:vars={{ D }}>
+(function () {
+  var q = new URLSearchParams(location.search), en = q.get("l") === "en";
+  document.documentElement.lang = en ? "en" : "es";
+  var eur = function (c) { return (c / 100).toLocaleString("es-ES", { minimumFractionDigits: 2 }) + " €"; };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var STEPS = en ? ["Received", "Being prepared", "Ready to pick up"] : ["Recibido", "Preparando", "Listo para recoger"];
+  var HEAD = en ? {
+    new: ["Order received!", "The restaurant will confirm it in a moment."], accepted: ["We're preparing it", "Pick it up at "], ready: ["It's ready!", "Come and get it — it's waiting for you."],
+    done: ["Picked up. Enjoy!", "Thanks for ordering directly from us."], rejected: ["We couldn't accept this order", ""] } : {
+    new: ["¡Pedido recibido!", "El restaurante lo confirmará en un momento."], accepted: ["Lo estamos preparando", "Recógelo a las "], ready: ["¡Ya está listo!", "Pasa a recogerlo, te está esperando."],
+    done: ["Recogido. ¡Que aproveche!", "Gracias por pedir directamente."], rejected: ["No hemos podido aceptar el pedido", ""] };
+  var timer;
+  async function load() {
+    try {
+      var r = await fetch("/api/order/status?o=" + encodeURIComponent(q.get("o") || "") + "&k=" + encodeURIComponent(q.get("k") || ""), { cache: "no-store" });
+      if (!r.ok) throw 0;
+      draw(await r.json());
+    } catch (e) {
+      document.getElementById("pd").innerHTML = '<h1 class="pd-h">' + (en ? "Order not found" : "No encontramos el pedido") + '</h1><p><a class="btn btn-primary" href="/carta">' + (en ? "Back to the menu" : "Volver a la carta") + "</a></p>";
+      return;
+    }
+  }
+  function draw(o) {
+    var h = HEAD[o.status] || HEAD.new, step = { new: 0, accepted: 1, ready: 2, done: 2 }[o.status];
+    var sub = o.status === "accepted" ? h[1] + "<b>" + o.pickup_time + "</b>." : o.status === "rejected" ? (o.reason ? esc(o.reason) + ". " : "") + (en ? "Call us if you have any questions." : "Llámanos si tienes cualquier duda.") : h[1];
+    document.getElementById("pd").innerHTML =
+      (o.test ? '<p class="pd-test">' + (en ? "TEST ORDER — nothing will be cooked." : "PEDIDO DE PRUEBA — no se cocina nada.") + "</p>" : "") +
+      '<p class="pd-num">' + (en ? "Order " : "Pedido ") + "<b>" + o.num + "</b></p>" +
+      '<h1 class="pd-h">' + h[0] + "</h1><p class=\"pd-sub\">" + sub + "</p>" +
+      (o.status === "rejected" ? "" : '<ol class="pd-steps">' + STEPS.map(function (s, i) { return '<li class="' + (i < step ? "done" : i === step ? "on" : "") + (o.status === "done" ? " done" : "") + '"><span></span>' + s + "</li>"; }).join("") + "</ol>") +
+      '<div class="pd-card"><div class="pd-pick"><div><small>' + (en ? "Pick-up time" : "Hora de recogida") + "</small><b>" + o.pickup_time + '</b></div><div><small>' + (en ? "Where" : "Dónde") + "</small><b>" + esc(D.street) + '</b></div></div>' +
+      '<ul class="pd-lines">' + o.lines.map(function (l) { return "<li><span>" + l.qty + " × " + esc(en ? l.name_en : l.name) + "</span><span>" + eur(Math.round(l.total * 100)) + "</span></li>"; }).join("") +
+      '<li class="pd-tot"><span>Total</span><span>' + eur(o.total_cents) + "</span></li></ul>" +
+      '<p class="pd-pay">' + (o.paid ? (en ? "Paid online" : "Pagado online") : (en ? "You pay when you pick it up (cash or card)." : "Pagas al recoger (efectivo o tarjeta).")) + "</p></div>" +
+      '<div class="pd-ctas"><a class="btn btn-primary" href="' + D.maps + '" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-pin"/></svg>' + (en ? "Directions" : "Cómo llegar") + '</a><a class="btn btn-ghost" href="tel:' + D.phone + '"><svg aria-hidden="true"><use href="#i-phone"/></svg>' + D.phoneDisplay + "</a></div>" +
+      '<p class="pd-keep">' + (en ? "Keep this page open: it updates by itself." : "Deja esta página abierta: se actualiza sola.") + "</p>";
+    clearTimeout(timer);
+    if (o.status === "new" || o.status === "accepted" || o.status === "ready") timer = setTimeout(load, 15000);
+  }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) load(); });
+  load();
+})();
+</script>
+<style is:global>
+.pd{background:var(--paper)}
+.pd-w{max-width:520px;margin:0 auto;padding:20px 20px 48px}
+.pd-logo{display:inline-block;margin-bottom:12px}.pd-logo img{width:64px;height:auto}
+.pd-load{color:var(--ink-2)}
+.pd-test{background:#FFF4D6;color:#5A4300;padding:8px 12px;border-radius:10px;font-size:13.5px;font-weight:600;margin:0 0 14px}
+.pd-num{margin:0;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}.pd-num b{color:var(--tomato);font-size:18px}
+.pd-h{font:600 clamp(32px,9vw,44px)/1.02 var(--serif);letter-spacing:-.02em;margin:6px 0 8px}
+.pd-sub{font-size:18px;margin:0 0 22px;color:var(--ink-2)}.pd-sub b{color:var(--ink)}
+.pd-steps{list-style:none;margin:0 0 22px;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:13px;font-weight:600;color:var(--ink-3)}
+.pd-steps li{display:flex;flex-direction:column;gap:8px}
+.pd-steps span{height:6px;border-radius:6px;background:var(--line)}
+.pd-steps li.done span{background:var(--basil)}.pd-steps li.done{color:var(--basil)}
+.pd-steps li.on span{background:var(--tomato);animation:pdp 1.4s ease-in-out infinite}.pd-steps li.on{color:var(--ink)}
+@keyframes pdp{50%{opacity:.4}}
+@media (prefers-reduced-motion:reduce){.pd-steps li.on span{animation:none}}
+.pd-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:18px}
+.pd-pick{display:grid;grid-template-columns:auto 1fr;gap:24px;padding-bottom:14px;border-bottom:1px dashed #CDBFAB}
+.pd-pick small{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+.pd-pick b{font:600 22px/1.2 var(--serif)}
+.pd-lines{list-style:none;margin:0;padding:10px 0 0}.pd-lines li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;font-variant-numeric:tabular-nums}
+.pd-tot{border-top:1px solid var(--line);margin-top:6px;padding-top:10px!important;font-weight:700;font-size:18px}
+.pd-pay{margin:12px 0 0;font-size:14.5px;color:var(--ink-2)}
+.pd-ctas{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.pd-ctas .btn{padding:0 12px}.pd-ctas svg{width:18px;height:18px}
+.pd-keep{font-size:13.5px;color:var(--ink-3);text-align:center;margin-top:18px}
+</style>
+</body>
+</html>

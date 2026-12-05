@@ -1,0 +1,190 @@
+---
+// Panel → Pedidos. Kitchen screen for pick-up orders: rings on new orders, one big button per step.
+import "../../styles/base.css";
+import { getImage } from "astro:assets";
+import logo from "../../assets/site/logo.png";
+const lg = await getImage({ src: logo, width: 96, format: "png" });
+---
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pedidos · Panel Ringo</title><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#1C1714">
+<link rel="manifest" href="/site.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body class="kd">
+<header class="kd-bar">
+  <a href="/panel#inicio" class="kd-back" aria-label="Volver al panel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
+  <img src={lg.src} alt="" width="34" height="36"><h1>Pedidos</h1>
+  <button type="button" class="kd-sound" id="sound" aria-pressed="false">🔕 Activar sonido</button>
+</header>
+<main class="kd-w">
+  <div class="kd-state" id="state"></div>
+  <div id="list" aria-live="polite"><p class="kd-muted">Cargando…</p></div>
+</main>
+<div class="kd-alert" id="alert" hidden><button type="button" id="alert-btn"><span>🔔</span><b>¡Pedido nuevo!</b><small>Toca para verlo</small></button></div>
+<dialog class="kd-dlg" id="rej"><form method="dialog"><h2>¿Rechazar el pedido?</h2><p>El cliente recibe un aviso. Elige el motivo:</p>
+  <div class="kd-reasons"><button value="Nos hemos quedado sin algún ingrediente">Falta un ingrediente</button><button value="Hoy tenemos demasiado trabajo">Demasiado trabajo</button><button value="Vamos a cerrar antes hoy">Cerramos antes</button></div>
+  <button class="kd-cancel" value="">No, volver</button></form></dialog>
+<div class="kd-toast" id="toast" role="status"></div>
+
+<script is:inline>
+(function () {
+  "use strict";
+  var $ = function (s) { return document.querySelector(s); };
+  var eur = function (c) { return (c / 100).toLocaleString("es-ES", { minimumFractionDigits: 2 }) + " €"; };
+  var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  var S = null, seen = null, busy = false, soundOn = false, ctx = null, ringTimer = null, wake = null;
+  try { seen = JSON.parse(localStorage.getItem("kd-seen") || "null"); } catch (e) {}
+
+  // ---- sound (phones need one tap before a web page may play sound) ----
+  function beep() {
+    if (!ctx) return;
+    var t = ctx.currentTime;
+    [0, 0.18, 0.36].forEach(function (d, i) {
+      var o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "square"; o.frequency.value = i === 2 ? 1320 : 990;
+      g.gain.setValueAtTime(0.0001, t + d); g.gain.exponentialRampToValueAtTime(0.35, t + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.15);
+      o.connect(g).connect(ctx.destination); o.start(t + d); o.stop(t + d + 0.16);
+    });
+  }
+  function ring(on) {
+    clearInterval(ringTimer); $("#alert").hidden = !on;
+    if (on) { beep(); if (navigator.vibrate) navigator.vibrate([300, 150, 300]); ringTimer = setInterval(function () { beep(); if (navigator.vibrate) navigator.vibrate([300, 150, 300]); }, 4000); }
+  }
+  async function keepAwake() { try { if ("wakeLock" in navigator && !document.hidden) wake = await navigator.wakeLock.request("screen"); } catch (e) {} }
+  $("#sound").onclick = function () {
+    soundOn = !soundOn;
+    if (soundOn) { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); beep(); keepAwake(); }
+    this.textContent = soundOn ? "🔔 Sonido activado" : "🔕 Activar sonido"; this.setAttribute("aria-pressed", soundOn); this.classList.toggle("on", soundOn);
+    if (!soundOn) ring(false);
+  };
+  $("#alert-btn").onclick = function () { ring(false); var n = document.querySelector(".kd-card.new"); n && n.scrollIntoView({ behavior: "smooth", block: "center" }); };
+
+  function toast(t, bad) { var el = $("#toast"); el.textContent = t; el.className = "kd-toast show" + (bad ? " bad" : ""); clearTimeout(toast.t); toast.t = setTimeout(function () { el.className = "kd-toast"; }, 2600); }
+
+  async function api(path, body) {
+    var r = await fetch("/api/pedidos/" + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" });
+    if (r.status === 401) { location.href = "/panel#login"; throw new Error("auth"); }
+    var j = await r.json(); if (!r.ok) throw new Error(j.error || "Error"); return j;
+  }
+  async function load() {
+    if (busy) return;
+    try { S = await api("list"); draw(); } catch (e) { if (e.message !== "auth") $("#state").innerHTML = '<p class="kd-warn">Sin conexión. Reintentando…</p>'; }
+  }
+  async function act(action, id, reason) {
+    busy = true;
+    try { S = await api(action, { id: id, reason: reason }); draw(); toast({ accept: "Aceptado. Avisamos al cliente.", ready: "Listo. Avisamos al cliente.", done: "Entregado ✓", reject: "Rechazado. Avisamos al cliente.", reopen: "Vuelto a «Preparando»" }[action]); }
+    catch (e) { toast(e.message, true); } finally { busy = false; }
+  }
+
+  function card(o) {
+    var lines = o.lines.map(function (l) { return "<li><b>" + l.qty + "×</b> " + esc(l.name) + "</li>"; }).join("");
+    var btn = {
+      new: '<button class="kd-go" data-a="accept" data-id="' + o.id + '">Aceptar</button><button class="kd-no" data-a="reject" data-id="' + o.id + '">Rechazar</button>',
+      accepted: '<button class="kd-go green" data-a="ready" data-id="' + o.id + '">Listo para recoger</button>',
+      ready: '<button class="kd-go dark" data-a="done" data-id="' + o.id + '">Ya lo ha recogido</button>',
+      done: '<button class="kd-link" data-a="reopen" data-id="' + o.id + '">Deshacer</button>', rejected: "",
+    }[o.status];
+    var tag = { new: "NUEVO", accepted: "PREPARANDO", ready: "LISTO · ESPERANDO", done: "RECOGIDO", rejected: "RECHAZADO" }[o.status];
+    var old = o.date !== S.today ? '<span class="kd-old">de otro día</span>' : "";
+    return '<article class="kd-card ' + o.status + '"><div class="kd-top"><span class="kd-tag">' + tag + "</span>" + old + (o.test ? '<span class="kd-old">prueba</span>' : "") + '<span class="kd-n">#' + o.num + "</span></div>" +
+      '<div class="kd-time"><b>' + o.time + '</b><span>' + esc(o.name) + '<a href="tel:' + esc(o.phone) + '">' + esc(o.phone) + "</a></span></div>" +
+      '<ul class="kd-lines">' + lines + "</ul>" + (o.notes ? '<p class="kd-notes">📝 ' + esc(o.notes) + "</p>" : "") +
+      '<div class="kd-pay"><span>' + (o.paid ? "PAGADO ONLINE" : "COBRAR AL RECOGER") + "</span><b>" + eur(o.total_cents) + "</b></div>" +
+      (o.reason ? '<p class="kd-muted">Motivo: ' + esc(o.reason) + "</p>" : "") +
+      (btn ? '<div class="kd-btns">' + btn + "</div>" : "") + "</article>";
+  }
+  function draw() {
+    var st = S.paused ? ["off", "Pedidos online en pausa", "Los clientes ven «ahora no aceptamos pedidos». Se reactiva sola mañana."]
+      : S.accepting ? ["on", "Aceptando pedidos online", S.test ? "Modo prueba: acepta pedidos a cualquier hora." : "Solo dentro de tu horario."]
+      : ["mid", "Ahora no hay pedidos online", { "closed-day": "Hoy cierras.", holiday: "Estás de vacaciones (Cierres).", "too-late": "Tu horario de hoy ya terminó." }[S.reason] || ""];
+    $("#state").innerHTML = '<div class="kd-switch ' + st[0] + '"><span class="kd-dot"></span><div><b>' + st[1] + "</b><small>" + st[2] + '</small></div>' +
+      '<button type="button" id="pause" class="kd-pause">' + (S.paused ? "Reanudar" : "Pausar") + "</button></div>";
+    $("#pause").onclick = async function () {
+      if (!S.paused && !confirm("¿Pausar los pedidos online por hoy? Mañana se reactivan solos.")) return;
+      busy = true; try { S = await api("pause", { paused: !S.paused }); draw(); toast(S.paused ? "Pedidos en pausa" : "Pedidos activados"); } catch (e) { toast(e.message, true); } finally { busy = false; }
+    };
+    var open = S.orders.filter(function (o) { return ["new", "accepted", "ready"].indexOf(o.status) >= 0; });
+    var closed = S.orders.filter(function (o) { return ["done", "rejected"].indexOf(o.status) >= 0; }).reverse();
+    var rank = { new: 0, accepted: 1, ready: 2 };
+    open.sort(function (a, b) { return rank[a.status] - rank[b.status] || (a.date + a.time).localeCompare(b.date + b.time); });
+    var total = S.orders.filter(function (o) { return o.status !== "rejected" && o.date === S.today; }).reduce(function (s, o) { return s + o.total_cents; }, 0);
+    $("#list").innerHTML = (open.length ? open.map(card).join("") : '<div class="kd-empty"><span>🍕</span><b>No hay pedidos pendientes</b><p>Deja esta pantalla abierta con el sonido activado: cuando entre un pedido, sonará.</p></div>') +
+      (closed.length ? '<h2 class="kd-sec">Terminados hoy · ' + closed.length + " · " + eur(total) + "</h2>" + closed.map(card).join("") : "");
+    // ring for orders we haven't seen yet
+    var ids = S.orders.filter(function (o) { return o.status === "new"; }).map(function (o) { return o.id; });
+    if (seen === null) seen = ids; // first load: don't ring for what was already there
+    var fresh = ids.filter(function (id) { return seen.indexOf(id) < 0; });
+    if (fresh.length) { if (soundOn) ring(true); else { $("#alert").hidden = false; } if (document.hidden && "Notification" in window && Notification.permission === "granted") new Notification("Pedido nuevo · Ringo"); }
+    if (!ids.length) ring(false);
+    seen = ids; try { localStorage.setItem("kd-seen", JSON.stringify(seen)); } catch (e) {}
+    document.title = (ids.length ? "(" + ids.length + ") " : "") + "Pedidos · Panel Ringo";
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-a]"); if (!b) return;
+    var a = b.getAttribute("data-a"), id = +b.getAttribute("data-id");
+    if (a === "reject") { var d = $("#rej"); d.returnValue = ""; d.onclose = function () { if (d.returnValue) act("reject", id, d.returnValue); }; d.showModal(); return; }
+    if (a === "accept") ring(false);
+    act(a, id);
+  });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) { load(); if (soundOn) keepAwake(); } });
+  setInterval(load, 10000);
+  load();
+})();
+</script>
+<style is:global>
+.kd{background:#F1E8DA;min-height:100vh}
+.kd-bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;height:62px;padding:0 12px;background:var(--ink);color:#fff}
+.kd-bar h1{flex:1;margin:0;font:600 22px/1 var(--serif)}.kd-bar img{width:30px;height:auto;filter:brightness(0) invert(1)}
+.kd-back{width:40px;height:40px;display:grid;place-items:center;color:#fff}.kd-back svg{width:24px;height:24px}
+.kd-sound{min-height:42px;padding:0 14px;border-radius:999px;border:1.5px solid rgba(255,255,255,.4);background:none;color:#fff;font:600 14.5px var(--sans);cursor:pointer}
+.kd-sound.on{background:var(--basil);border-color:var(--basil)}
+.kd-w{max-width:640px;margin:0 auto;padding:14px 14px 120px}
+.kd-switch{display:flex;align-items:center;gap:12px;padding:14px;border-radius:16px;background:#fff;border:1px solid var(--line);margin-bottom:14px}
+.kd-switch div{flex:1}.kd-switch b{display:block;font-size:16.5px}.kd-switch small{color:var(--ink-2);font-size:13.5px}
+.kd-dot{width:14px;height:14px;border-radius:50%;background:var(--basil);flex:none;box-shadow:0 0 0 4px #E2F1E6}
+.kd-switch.off .kd-dot{background:var(--tomato);box-shadow:0 0 0 4px #FBE3DC}.kd-switch.mid .kd-dot{background:#C98A00;box-shadow:0 0 0 4px #FFF0CC}
+.kd-pause{min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--ink);background:#fff;font:700 15px var(--sans);cursor:pointer;color:var(--ink)}
+.kd-switch.off .kd-pause{background:var(--basil);border-color:var(--basil);color:#fff}
+.kd-card{background:#fff;border-radius:20px;padding:16px;margin-bottom:14px;border:2px solid transparent;box-shadow:0 2px 10px rgba(28,23,20,.06)}
+.kd-card.new{border-color:var(--tomato);animation:kdn 1.2s ease-in-out 3}
+@keyframes kdn{50%{box-shadow:0 0 0 8px rgba(211,32,27,.18)}}
+.kd-card.accepted{border-color:#C98A00}.kd-card.ready{border-color:var(--basil)}
+.kd-card.done,.kd-card.rejected{opacity:.62;padding:12px 16px}
+.kd-top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.kd-tag{font:800 12px/1 var(--sans);letter-spacing:.12em;padding:6px 9px;border-radius:6px;background:var(--tomato);color:#fff}
+.accepted .kd-tag{background:#C98A00}.ready .kd-tag{background:var(--basil)}.done .kd-tag,.rejected .kd-tag{background:var(--ink-3)}
+.kd-old{font:700 11px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:#8A5A00;background:#FFF0CC;padding:4px 7px;border-radius:6px}
+.kd-n{margin-left:auto;font:700 20px var(--sans);color:var(--ink-3)}
+.kd-time{display:flex;align-items:center;gap:14px}
+.kd-time b{font:700 44px/1 var(--sans);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.kd-time span{font:600 19px/1.2 var(--serif)}.kd-time a{display:block;font:500 15px var(--sans);color:var(--ink-2);margin-top:3px}
+.done .kd-time b,.rejected .kd-time b{font-size:26px}
+.kd-lines{list-style:none;margin:12px 0 0;padding:12px 0 0;border-top:1px dashed #CDBFAB;font-size:19px;line-height:1.45}
+.kd-lines b{display:inline-block;min-width:34px;color:var(--tomato)}
+.done .kd-lines,.rejected .kd-lines{font-size:15px}
+.kd-notes{margin:10px 0 0;padding:10px 12px;background:#FFF4D6;border-radius:10px;font-weight:600;font-size:16px}
+.kd-pay{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font:700 13px var(--sans);letter-spacing:.08em;color:var(--ink-2)}.kd-pay b{font-size:20px;color:var(--ink);letter-spacing:0}
+.kd-btns{display:flex;gap:10px;margin-top:14px}
+.kd-go{flex:1;min-height:64px;border:0;border-radius:16px;background:var(--tomato);color:#fff;font:700 20px var(--sans);cursor:pointer}
+.kd-go.green{background:var(--basil)}.kd-go.dark{background:var(--ink)}
+.kd-no{min-height:64px;padding:0 16px;border-radius:16px;border:1.5px solid var(--line);background:#fff;color:var(--ink-2);font:600 15px var(--sans);cursor:pointer}
+.kd-link{border:0;background:none;color:var(--ink-2);text-decoration:underline;font:600 14px var(--sans);cursor:pointer;padding:6px 0}
+.kd-sec{font:700 12.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);margin:26px 4px 12px}
+.kd-empty{text-align:center;padding:48px 20px;background:#fff;border-radius:20px;border:1px dashed var(--line)}
+.kd-empty span{font-size:44px}.kd-empty b{display:block;font:600 22px var(--serif);margin:8px 0}.kd-empty p{color:var(--ink-2);margin:0}
+.kd-muted{color:var(--ink-2)}.kd-warn{padding:10px 12px;background:#FFF0CC;border-radius:10px;font-weight:600}
+.kd-alert{position:fixed;inset:auto 12px calc(14px + env(safe-area-inset-bottom));z-index:50;display:flex;justify-content:center}
+.kd-alert button{width:100%;max-width:600px;display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:14px;align-items:center;text-align:left;padding:16px 20px;border:0;border-radius:20px;background:var(--tomato);color:#fff;cursor:pointer;box-shadow:0 14px 36px rgba(211,32,27,.45);animation:kdn 1s infinite}
+.kd-alert span{grid-row:1/3;font-size:34px}.kd-alert b{font:700 22px var(--sans)}.kd-alert small{font-size:14px;opacity:.9}
+.kd-dlg{border:0;border-radius:20px;padding:20px;max-width:420px;width:calc(100% - 32px)}.kd-dlg::backdrop{background:rgba(28,23,20,.6)}
+.kd-dlg h2{margin:0 0 6px;font:600 24px var(--serif)}.kd-dlg p{margin:0 0 14px;color:var(--ink-2)}
+.kd-reasons{display:grid;gap:8px}.kd-reasons button{min-height:54px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font:600 16px var(--sans);cursor:pointer;color:var(--ink)}
+.kd-cancel{width:100%;margin-top:10px;min-height:48px;border:0;background:none;font:600 15px var(--sans);color:var(--ink-2);cursor:pointer}
+.kd-toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,120px);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;transition:transform .25s;z-index:60}
+.kd-toast.show{transform:translate(-50%,0)}.kd-toast.bad{background:var(--tomato-dk)}
+</style>
+</body>
+</html>

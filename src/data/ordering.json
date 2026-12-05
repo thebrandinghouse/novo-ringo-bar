@@ -1,0 +1,13 @@
+{
+  "_note": "TBH ordering add-on (pickup). Only active in builds with PUBLIC_ORDERING=1.",
+  "mode": "pickup",
+  "payment": "counter",
+  "prepMinutes": 20,
+  "slotMinutes": 15,
+  "lastSlotBeforeClose": 15,
+  "maxQty": 20,
+  "maxLines": 30,
+  "maxOrdersPerPhonePerHour": 3,
+  "exclude": ["cafes", "cerveza-tercio", "copa-de-vino", "copas-whisky-ron-etc", "copas-combinadas"],
+  "excludeCats": []
+}

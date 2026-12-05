@@ -10,7 +10,9 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check:data": "node scripts/check-data.mjs"
+    "check:data": "node scripts/check-data.mjs",
+    "build:ordering-test": "PUBLIC_ORDERING=1 WRANGLER_CONFIG=wrangler.ordering-test.jsonc astro build && node scripts/ordering-test-postbuild.mjs",
+    "deploy:ordering-test": "npm run build:ordering-test && wrangler deploy --config dist/server/wrangler.json"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.4.9",

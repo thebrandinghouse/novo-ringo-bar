@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // TEST SITE for the TBH ordering add-on (pickup orders). Not production: separate Worker on workers.dev, noindex.
+  // Build: PUBLIC_ORDERING=1 WRANGLER_CONFIG=wrangler.ordering-test.jsonc npm run build  → deploy with dist/server/wrangler.json
+  "name": "ringo-pedidos-test",
+  "main": "./src/ordering/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "html_handling": "drop-trailing-slash", "not_found_handling": "404-page", "run_worker_first": ["/api/*"] },
+  "observability": { "enabled": true },
+  "workers_dev": true,
+  // Orders live in a SQLite Durable Object (free plan, strongly consistent)
+  "durable_objects": { "bindings": [{ "name": "ORDERS", "class_name": "OrderBook" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OrderBook"] }],
+  // Secrets: PANEL_SECRET (own, not production's), RESEND_API_KEY, GITHUB_TOKEN (panel edits commit to the 'ordering' branch, never main)
+  "vars": {
+    "PANEL_ENV": "production",
+    "PANEL_NAME": "Panel Ringo (PRUEBA)",
+    "GITHUB_REPO": "thebrandinghouse/novo-ringo-bar",
+    "GITHUB_BRANCH": "ordering",
+    "SITE_TZ": "Europe/Madrid",
+    "PANEL_EMAILS": "mark@thebrandinghouseusa.com",
+    "PANEL_MAIL_FROM": "Panel Ringo <panel@ringopizzeria.com>",
+    "ORDER_NOTIFY": "mark@thebrandinghouseusa.com",
+    "ORDER_TEST": "1",
+    "ORDER_TEST_ANYTIME": "1"
+  }
+}

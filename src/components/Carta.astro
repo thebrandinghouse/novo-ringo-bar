@@ -4,6 +4,10 @@ import { Image, getImage } from "astro:assets";
 import Base from "../layouts/Base.astro";
 import { site, menu, visibleCats, nameOf, descOf, catName, priceLabel, photoOf, hoursSummary, lastUpdated, fmtDate, type Lang } from "../lib/data";
 import { T, ROUTES } from "../lib/i18n";
+import Basket from "../ordering/Basket.astro";
+import { orderable } from "../ordering/logic";
+// TBH ordering add-on: only built into preview/test sites (PUBLIC_ORDERING=1). Production stays unchanged.
+const ORDERING = import.meta.env.PUBLIC_ORDERING === "1";
 import { restaurant, menuSchema, breadcrumbs, graph } from "../lib/seo";
 import hero from "../assets/site/hero-pesto-burrata.jpg";
 import logo from "../assets/site/logo.png";
@@ -106,7 +110,9 @@ for (const i of cats.flatMap((c) => c.items)) {
                     {descOf(i, lang) && <p>{descOf(i, lang)}</p>}
                     {i.sizes?.length ? <p class="sizes">{i.sizes.map((s) => `${es ? s.es : s.en || s.es} ${s.price.toLocaleString("es-ES", { minimumFractionDigits: 2 })} €`).join(" · ")}</p> : null}
                   </div>
-                  <span class="price">{priceLabel(i)}</span>
+                  {ORDERING && orderable(i as any)
+                    ? <div class="buy"><span class="price">{priceLabel(i)}</span><span data-ob={i.id}></span></div>
+                    : <span class="price">{priceLabel(i)}</span>}
                 </article>
               );
             })}
@@ -131,7 +137,7 @@ for (const i of cats.flatMap((c) => c.items)) {
     <div class="wrap">
       <div>
         <h2 id="order-h">{es ? <Fragment>¿Pizza en casa <em>esta noche?</em></Fragment> : <Fragment>Pizza at home <em>tonight?</em></Fragment>}</h2>
-        <p>{es ? "Pídela por Glovo. Para recoger en el local, llámanos." : "Order on Glovo. For pick-up, give us a call."}</p>
+        <p>{ORDERING ? (es ? "Pídela por Glovo, o pulsa + en la carta y recógela en el local." : "Order on Glovo, or tap + on the menu and pick it up here.") : (es ? "Pídela por Glovo. Para recoger en el local, llámanos." : "Order on Glovo. For pick-up, give us a call.")}</p>
       </div>
       <div class="order-ctas">
         <a class="btn btn-white order-cta" href={site.glovo} target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-bag"/></svg>{t.glovo}</a>
@@ -191,4 +197,5 @@ for (const i of cats.flatMap((c) => c.items)) {
     dlg.addEventListener("click", function (e) { if (e.target === dlg) dlg.close(); });
   })();
   </script>
+  {ORDERING && <Basket lang={lang} />}
 </Base>

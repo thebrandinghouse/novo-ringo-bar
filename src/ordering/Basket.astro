@@ -1,0 +1,244 @@
+---
+// TBH ordering add-on: basket bar + checkout sheet for the carta. Rendered only when PUBLIC_ORDERING=1.
+import { clientMenu, cfg } from "./logic";
+import { site } from "../lib/data";
+interface Props { lang: "es" | "en" }
+const { lang } = Astro.props;
+const en = lang === "en";
+const T = en ? {
+  bar: "View order", title: "Your order", pickup: "Pick-up at the restaurant", when: "What time will you pick it up?", today: "Today",
+  you: "Your details", name: "Name", phone: "Phone", email: "Email", emailHint: "optional, to tell you when it's ready", notes: "Notes for the kitchen", notesPh: "Allergies, no onion, cut in slices…",
+  pay: "Payment", payCounter: "Pay when you pick it up", payCounterSub: "Cash or card at the restaurant", payOnline: "Pay now by card", payOnlineSub: "Coming soon",
+  send: "Send order", total: "Total", glovo: "Prefer delivery? Order on Glovo", empty: "Your order is empty. Tap + on any dish.",
+  closed: { "closed-day": "We're closed today, so online pick-up orders are off.", holiday: "We're closed for holidays.", "too-late": "Online orders are closed for today.", paused: "We're not taking online orders right now." },
+  test: "Test mode: opening hours ignored so you can try it any time.", legal: "Allergies or intolerances? Write them in the notes or call us.", sending: "Sending…", remove: "Remove", close: "Close",
+} : {
+  bar: "Ver pedido", title: "Tu pedido", pickup: "Para recoger en el local", when: "¿A qué hora lo recoges?", today: "Hoy",
+  you: "Tus datos", name: "Nombre", phone: "Teléfono", email: "Email", emailHint: "opcional, para avisarte cuando esté listo", notes: "Comentarios para la cocina", notesPh: "Alergias, sin cebolla, cortada…",
+  pay: "Pago", payCounter: "Pagas al recoger", payCounterSub: "En efectivo o con tarjeta en el local", payOnline: "Pagar ahora con tarjeta", payOnlineSub: "Próximamente",
+  send: "Enviar pedido", total: "Total", glovo: "¿Lo prefieres a domicilio? Pide en Glovo", empty: "Tu pedido está vacío. Pulsa + en cualquier plato.",
+  closed: { "closed-day": "Hoy cerramos, así que no hay pedidos para recoger.", holiday: "Estamos de vacaciones.", "too-late": "Hoy ya no aceptamos pedidos online.", paused: "Ahora mismo no aceptamos pedidos online." },
+  test: "Modo prueba: se ignora el horario para poder probarlo a cualquier hora.", legal: "¿Alergias o intolerancias? Indícalas en los comentarios o llámanos.", sending: "Enviando…", remove: "Quitar", close: "Cerrar",
+};
+const data = { menu: clientMenu(), lang, T, glovo: site.glovo, phone: site.phoneDisplay, maxQty: cfg.maxQty };
+---
+<div class="ob-bar" id="ob-bar" hidden>
+  <button type="button" class="ob-bar-btn" data-ob-open><span class="ob-count" id="ob-count">0</span><span>{T.bar}</span><b id="ob-total">0,00 €</b></button>
+</div>
+
+<dialog class="ob-sheet" id="ob-sheet" aria-labelledby="ob-h">
+  <form method="dialog" class="ob-in" id="ob-form" novalidate>
+    <header class="ob-head"><div><h2 id="ob-h">{T.title}</h2><p>{T.pickup} · {site.address.street}</p></div>
+      <button class="ob-x" type="button" data-ob-close aria-label={T.close}><svg aria-hidden="true"><use href="#i-x"/></svg></button></header>
+    <div class="ob-body">
+      <ul class="ob-lines" id="ob-lines"></ul>
+      <p class="ob-empty" id="ob-empty">{T.empty}</p>
+
+      <section class="ob-sec" id="ob-when-sec">
+        <h3>{T.when} <small>{T.today}</small></h3>
+        <p class="ob-test" id="ob-test" hidden>{T.test}</p>
+        <div class="ob-slots" id="ob-slots" role="radiogroup" aria-label={T.when}></div>
+        <div class="ob-closed" id="ob-closed" hidden><p id="ob-closed-txt"></p><a class="btn btn-primary" href={site.glovo} target="_blank" rel="noopener">{en ? "Order on Glovo" : "Pedir en Glovo"}</a></div>
+      </section>
+
+      <section class="ob-sec">
+        <h3>{T.you}</h3>
+        <label class="ob-f"><span>{T.name}</span><input id="ob-name" autocomplete="given-name" maxlength="60" required></label>
+        <label class="ob-f"><span>{T.phone}</span><input id="ob-phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" required placeholder="6xx xx xx xx"></label>
+        <label class="ob-f"><span>{T.email} <em>· {T.emailHint}</em></span><input id="ob-email" type="email" inputmode="email" autocomplete="email" maxlength="120"></label>
+        <label class="ob-f"><span>{T.notes}</span><textarea id="ob-notes" rows="2" maxlength="400" placeholder={T.notesPh}></textarea></label>
+        <input id="ob-web" name="website" tabindex="-1" autocomplete="off" class="ob-hp" aria-hidden="true">
+      </section>
+
+      <section class="ob-sec">
+        <h3>{T.pay}</h3>
+        <label class="ob-pay on"><input type="radio" name="ob-pay" value="counter" checked><span><b>{T.payCounter}</b><small>{T.payCounterSub}</small></span></label>
+        <label class="ob-pay off"><input type="radio" name="ob-pay" value="stripe" disabled><span><b>{T.payOnline}</b><small>{T.payOnlineSub}</small></span></label>
+        <p class="ob-legal">{T.legal}</p>
+      </section>
+      <a class="ob-glovo" href={site.glovo} target="_blank" rel="noopener">{T.glovo} ↗</a>
+    </div>
+    <footer class="ob-foot">
+      <p class="ob-err" id="ob-err" role="alert" hidden></p>
+      <button class="btn btn-primary ob-send" id="ob-send" type="button"><span id="ob-send-txt">{T.send}</span><b id="ob-send-total"></b></button>
+    </footer>
+  </form>
+</dialog>
+
+<script is:inline define:vars={{ OB: data }}>
+(function () {
+  var $ = function (s, el) { return (el || document).querySelector(s); }, $$ = function (s, el) { return [].slice.call((el || document).querySelectorAll(s)); };
+  var T = OB.T, en = OB.lang === "en", byId = {}; OB.menu.forEach(function (m) { byId[m.id] = m; });
+  var KEY = "tbh-order-v1", cart = [];
+  try { var saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (saved && Date.now() - saved.at < 6 * 3600e3) cart = saved.lines.filter(function (l) { return byId[l.id]; }); } catch (e) {}
+  var eur = function (c) { return (c / 100).toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €"; };
+  var unitC = function (l) { var m = byId[l.id]; return Math.round(((m.s ? m.s[l.size].p : m.p) || 0) * 100); };
+  var label = function (l) { var m = byId[l.id]; var n = en ? m.ne : m.n; return m.s ? n + " (" + (en ? m.s[l.size].en || m.s[l.size].es : m.s[l.size].es) + ")" : n; };
+  var totalC = function () { return cart.reduce(function (s, l) { return s + unitC(l) * l.qty; }, 0); };
+  var count = function () { return cart.reduce(function (s, l) { return s + l.qty; }, 0); };
+  var find = function (id, size) { return cart.find(function (l) { return l.id === id && (l.size == null ? null : l.size) === (size == null ? null : size); }); };
+  var soldToday = function (id) { var a = document.getElementById("p-" + id); return a && a.classList.contains("soldout"); };
+  function save() { try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), lines: cart })); } catch (e) {} }
+  function add(id, size, d) {
+    var l = find(id, size);
+    if (!l && d > 0) { l = { id: id, qty: 0 }; if (size != null) l.size = size; cart.push(l); }
+    if (!l) return;
+    l.qty = Math.max(0, Math.min(OB.maxQty, l.qty + d));
+    if (!l.qty) cart.splice(cart.indexOf(l), 1);
+    save(); paint();
+    if (d > 0 && navigator.vibrate) navigator.vibrate(12);
+  }
+  function qtyOf(id) { return cart.filter(function (l) { return l.id === id; }).reduce(function (s, l) { return s + l.qty; }, 0); }
+
+  // Dish controls
+  function paintDish(box) {
+    var id = box.getAttribute("data-ob"), m = byId[id], q = qtyOf(id);
+    if (soldToday(id)) { box.innerHTML = ""; return; }
+    if (m.s) {
+      box.innerHTML = '<button type="button" class="ob-add' + (q ? " has" : "") + '" data-ob-sizes="' + id + '" aria-expanded="false" aria-label="' + (en ? "Add " : "Añadir ") + (en ? m.ne : m.n) + '">' + (q ? q : '<svg aria-hidden="true"><use href="#i-plus"/></svg>') + "</button>";
+      return;
+    }
+    box.innerHTML = q
+      ? '<span class="ob-step"><button type="button" data-ob-dec="' + id + '" aria-label="' + (en ? "Remove one" : "Quitar uno") + '">−</button><b aria-live="polite">' + q + '</b><button type="button" data-ob-inc="' + id + '" aria-label="' + (en ? "Add one" : "Añadir uno") + '">+</button></span>'
+      : '<button type="button" class="ob-add" data-ob-inc="' + id + '" aria-label="' + (en ? "Add " : "Añadir ") + (en ? m.ne : m.n) + '"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>';
+  }
+  function paint() {
+    $$("[data-ob]").forEach(paintDish);
+    $$(".ob-sizes").forEach(function (p) { var id = p.getAttribute("data-for"); $$("[data-n]", p).forEach(function (n) { var l = find(id, +n.getAttribute("data-n")); n.textContent = l ? l.qty : ""; }); });
+    var n = count();
+    $("#ob-bar").hidden = !n;
+    document.documentElement.classList.toggle("ob-has", !!n);
+    $("#ob-count").textContent = n; $("#ob-total").textContent = eur(totalC());
+    if ($("#ob-sheet").open) paintSheet();
+  }
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-ob-inc],[data-ob-dec],[data-ob-sizes],[data-ob-size],[data-ob-open],[data-ob-close],[data-ob-line],[data-ob-slot]");
+    if (!b) return;
+    if (b.hasAttribute("data-ob-inc")) add(b.getAttribute("data-ob-inc"), null, 1);
+    else if (b.hasAttribute("data-ob-dec")) add(b.getAttribute("data-ob-dec"), null, -1);
+    else if (b.hasAttribute("data-ob-sizes")) {
+      var id = b.getAttribute("data-ob-sizes"), art = document.getElementById("p-" + id), ex = $(".ob-sizes", art);
+      if (ex) { ex.remove(); b.setAttribute("aria-expanded", "false"); return; }
+      var m = byId[id], div = document.createElement("div"); div.className = "ob-sizes"; div.setAttribute("data-for", id);
+      div.innerHTML = m.s.map(function (s, i) { return '<button type="button" data-ob-size="' + id + "|" + i + '">' + (en ? s.en || s.es : s.es) + " · " + eur(Math.round(s.p * 100)) + ' <i data-n="' + i + '"></i><span aria-hidden="true">+</span></button>'; }).join("");
+      art.appendChild(div); b.setAttribute("aria-expanded", "true"); paint();
+    }
+    else if (b.hasAttribute("data-ob-size")) { var p = b.getAttribute("data-ob-size").split("|"); add(p[0], +p[1], 1); }
+    else if (b.hasAttribute("data-ob-open")) openSheet();
+    else if (b.hasAttribute("data-ob-close")) $("#ob-sheet").close();
+    else if (b.hasAttribute("data-ob-line")) { var q = b.getAttribute("data-ob-line").split("|"); add(q[0], q[1] === "" ? null : +q[1], +q[2]); }
+    else if (b.hasAttribute("data-ob-slot")) { slot = b.getAttribute("data-ob-slot"); $$("[data-ob-slot]").forEach(function (x) { x.setAttribute("aria-checked", x === b ? "true" : "false"); }); }
+  });
+
+  // Checkout sheet
+  var info = null, slot = null;
+  function paintSheet() {
+    $("#ob-lines").innerHTML = cart.map(function (l) {
+      var k = l.id + "|" + (l.size == null ? "" : l.size);
+      return '<li><span class="ob-l-n">' + label(l).replace(/</g, "&lt;") + "<small>" + eur(unitC(l)) + '</small></span><span class="ob-step sm"><button type="button" data-ob-line="' + k + '|-1" aria-label="' + (en ? "Remove one" : "Quitar uno") + '">−</button><b>' + l.qty + '</b><button type="button" data-ob-line="' + k + '|1" aria-label="' + (en ? "Add one" : "Añadir uno") + '">+</button></span><span class="ob-l-t">' + eur(unitC(l) * l.qty) + "</span></li>";
+    }).join("") + (cart.length ? '<li class="ob-sum"><span>' + T.total + "</span><b>" + eur(totalC()) + "</b></li>" : "");
+    $("#ob-empty").hidden = !!cart.length;
+    $("#ob-send-total").textContent = cart.length ? " · " + eur(totalC()) : "";
+    $("#ob-send").disabled = !cart.length || !info || !info.slots.length;
+  }
+  function paintSlots() {
+    var ok = info && info.slots.length;
+    $("#ob-slots").hidden = !ok; $("#ob-closed").hidden = !!ok; $("#ob-test").hidden = !(info && info.test);
+    if (!info) { $("#ob-closed-txt").textContent = en ? "Couldn't load pick-up times. Check your connection." : "No se pudieron cargar las horas. Revisa la conexión."; return; }
+    if (!ok) { $("#ob-closed-txt").textContent = T.closed[info.reason] || T.closed["too-late"]; return; }
+    if (info.slots.indexOf(slot) < 0) slot = info.slots[0];
+    $("#ob-slots").innerHTML = info.slots.map(function (s, i) { return '<button type="button" role="radio" data-ob-slot="' + s + '" aria-checked="' + (s === slot) + '">' + s + (i === 0 ? "<small>" + (en ? "earliest" : "lo antes posible") + "</small>" : "") + "</button>"; }).join("");
+  }
+  async function loadInfo() {
+    try { var r = await fetch("/api/order/info", { cache: "no-store" }); info = r.ok ? await r.json() : null; } catch (e) { info = null; }
+    paintSlots(); paintSheet();
+  }
+  function openSheet() {
+    try { var me = JSON.parse(localStorage.getItem("tbh-order-me") || "{}"); ["name", "phone", "email"].forEach(function (k) { if (me[k] && !$("#ob-" + k).value) $("#ob-" + k).value = me[k]; }); } catch (e) {}
+    $("#ob-err").hidden = true; paintSheet(); $("#ob-sheet").showModal(); loadInfo();
+  }
+  $("#ob-sheet").addEventListener("click", function (e) { if (e.target === this) this.close(); });
+  $("#ob-send").addEventListener("click", async function () {
+    var err = $("#ob-err"), btn = this, f = function (k) { return $("#ob-" + k).value.trim(); };
+    var bad = !f("name") ? "#ob-name" : f("phone").replace(/\D/g, "").length < 9 ? "#ob-phone" : null;
+    if (bad) { err.textContent = bad === "#ob-name" ? (en ? "Please write your name." : "Escribe tu nombre.") : (en ? "Please write a phone number so we can call you." : "Escribe un teléfono para poder avisarte."); err.hidden = false; $(bad).focus(); return; }
+    if (!slot) return;
+    btn.disabled = true; $("#ob-send-txt").textContent = T.sending; err.hidden = true;
+    try {
+      var r = await fetch("/api/order/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        lines: cart, time: slot, name: f("name"), phone: f("phone"), email: f("email"), notes: f("notes"), website: $("#ob-web").value, lang: OB.lang, expectCents: totalC() }) });
+      var j = await r.json();
+      if (!r.ok) throw new Error(j.error || "Error");
+      try { localStorage.setItem("tbh-order-me", JSON.stringify({ name: f("name"), phone: f("phone"), email: f("email") })); localStorage.removeItem(KEY); } catch (e) {}
+      location.href = "/pedido?o=" + j.id + "&k=" + j.k + (en ? "&l=en" : "");
+    } catch (e) {
+      err.textContent = e.message; err.hidden = false; btn.disabled = false; $("#ob-send-txt").textContent = T.send; loadInfo();
+    }
+  });
+  // Sold-out flags are painted by the layout script after DOMContentLoaded.
+  document.readyState === "loading" ? document.addEventListener("DOMContentLoaded", function () { setTimeout(paint, 0); }) : setTimeout(paint, 0);
+})();
+</script>
+
+<style is:global>
+.dish .buy{display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.ob-add{width:40px;height:40px;border-radius:50%;border:0;background:var(--tomato);color:#fff;display:grid;place-items:center;cursor:pointer;font:700 16px var(--sans);box-shadow:0 2px 6px rgba(211,32,27,.25);-webkit-tap-highlight-color:transparent}
+.ob-add svg{width:20px;height:20px}.ob-add:hover{background:var(--tomato-dk)}.ob-add.has{background:var(--ink)}
+.ob-step{display:inline-flex;align-items:center;background:var(--ink);color:#fff;border-radius:999px;height:40px}
+.ob-step button{width:40px;height:40px;border:0;background:none;color:#fff;font:600 22px/1 var(--sans);cursor:pointer;border-radius:50%}
+.ob-step b{min-width:18px;text-align:center;font:700 16px var(--sans)}
+.ob-step.sm{height:36px;background:#fff;color:var(--ink);border:1.5px solid var(--line)}.ob-step.sm button{color:var(--ink);width:36px;height:34px}
+.soldout .buy .ob-add,.soldout .buy .ob-step{display:none}
+.ob-sizes{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ob-sizes button{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 8px 0 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font:600 14.5px var(--sans);color:var(--ink);cursor:pointer}
+.ob-sizes button span{width:28px;height:28px;border-radius:50%;background:var(--tomato);color:#fff;display:grid;place-items:center;font-size:18px}
+.ob-sizes i{font-style:normal;color:var(--tomato);font-weight:700}
+.ob-bar{position:fixed;z-index:60;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;justify-content:center;pointer-events:none}
+.ob-bar-btn{pointer-events:auto;width:100%;max-width:520px;display:flex;align-items:center;gap:12px;min-height:60px;padding:0 20px 0 10px;border:0;border-radius:999px;background:var(--tomato);color:#fff;font:600 17px var(--sans);cursor:pointer;box-shadow:0 12px 30px rgba(28,23,20,.28)}
+.ob-bar-btn span:nth-child(2){flex:1;text-align:left}
+.ob-count{min-width:40px;height:40px;border-radius:999px;background:rgba(255,255,255,.2);display:grid;place-items:center;font-weight:700}
+.ob-has .actionbar{display:none!important}
+.ob-has body{padding-bottom:90px}
+dialog.ob-sheet{border:0;padding:0;margin:auto 0 0;width:100vw;max-width:100vw;max-height:94dvh;height:94dvh;border-radius:20px 20px 0 0;background:var(--paper);color:var(--ink);box-shadow:0 -20px 60px rgba(0,0,0,.3)}
+dialog.ob-sheet::backdrop{background:rgba(28,23,20,.6)}
+.ob-in{display:flex;flex-direction:column;height:100%}
+.ob-head{display:flex;align-items:flex-start;gap:12px;padding:18px 18px 12px;border-bottom:1px solid var(--line)}
+.ob-head div{flex:1}.ob-head h2{margin:0;font:600 28px/1.05 var(--serif);letter-spacing:-.015em}.ob-head p{margin:4px 0 0;font-size:14px;color:var(--ink-2)}
+.ob-x{width:44px;height:44px;border-radius:50%;border:0;background:var(--cream);display:grid;place-items:center;cursor:pointer;flex:none}.ob-x svg{width:20px;height:20px}
+.ob-body{flex:1;overflow-y:auto;padding:6px 18px 24px;-webkit-overflow-scrolling:touch}
+.ob-lines{list-style:none;margin:0;padding:0}
+.ob-lines li{display:grid;grid-template-columns:1fr auto 72px;align-items:center;gap:10px;padding:12px 0;border-bottom:1px dashed #CDBFAB}
+.ob-l-n{font:600 17px/1.25 var(--serif)}.ob-l-n small{display:block;font:500 13px var(--sans);color:var(--ink-3);margin-top:2px}
+.ob-l-t{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.ob-lines .ob-sum{grid-template-columns:1fr auto;border-bottom:0;font-size:18px}.ob-sum b{font-variant-numeric:tabular-nums}
+.ob-empty{color:var(--ink-2);padding:18px 0}
+.ob-sec{margin-top:22px}
+.ob-sec h3{font:700 12.5px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2);margin:0 0 12px}
+.ob-sec h3 small{font:inherit;color:var(--tomato);margin-left:6px}
+.ob-slots{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none;margin:0 -18px;padding-left:18px;padding-right:18px}
+.ob-slots::-webkit-scrollbar{display:none}
+.ob-slots button{flex:none;min-width:84px;min-height:56px;padding:6px 14px;border-radius:14px;border:1.5px solid var(--line);background:#fff;font:700 18px var(--sans);font-variant-numeric:tabular-nums;color:var(--ink);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.ob-slots button small{font:600 11px var(--sans);color:var(--ink-3)}
+.ob-slots button[aria-checked="true"]{background:var(--ink);border-color:var(--ink);color:#fff}.ob-slots button[aria-checked="true"] small{color:#D9CFC4}
+.ob-test{margin:0 0 10px;padding:8px 12px;border-radius:10px;background:#FFF4D6;color:#5A4300;font-size:13.5px}
+.ob-closed{padding:16px;border-radius:14px;background:var(--cream)}.ob-closed p{margin:0 0 12px}
+.ob-f{display:block;margin-bottom:12px}
+.ob-f span{display:block;font-weight:600;font-size:14.5px;margin:0 0 6px 2px}.ob-f em{font-style:normal;font-weight:500;color:var(--ink-3)}
+.ob-f input,.ob-f textarea{width:100%;min-height:52px;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font:500 17px/1.4 var(--sans);color:var(--ink);-webkit-appearance:none;appearance:none;box-sizing:border-box}
+.ob-f textarea{min-height:76px;resize:vertical}
+.ob-f input:focus,.ob-f textarea:focus{outline:none;border-color:var(--ink)}
+.ob-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}
+.ob-pay{display:flex;gap:12px;align-items:center;padding:14px;border-radius:14px;border:1.5px solid var(--line);background:#fff;margin-bottom:8px}
+.ob-pay.on{border-color:var(--ink)}.ob-pay.off{opacity:.55}
+.ob-pay input{width:22px;height:22px;accent-color:var(--ink);margin:0}
+.ob-pay b{display:block;font-size:16px}.ob-pay small{color:var(--ink-2);font-size:13.5px}
+.ob-legal{font-size:13.5px;color:var(--ink-2);margin:10px 2px 0}
+.ob-glovo{display:block;margin-top:22px;padding:14px 16px;border-radius:14px;background:var(--cream);text-decoration:none;color:var(--ink);font-weight:600;font-size:15px;text-align:center}
+.ob-foot{padding:12px 18px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--paper)}
+.ob-err{margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#FDE9E2;color:var(--tomato-dk);font-weight:600;font-size:14.5px}
+.ob-send{width:100%;min-height:58px;font-size:17.5px}.ob-send:disabled{opacity:.45;cursor:not-allowed}
+@media (min-width:720px){
+  dialog.ob-sheet{margin:auto;width:560px;max-width:92vw;height:auto;max-height:88vh;border-radius:20px}
+  .ob-bar{left:auto;right:24px;bottom:24px;width:420px}
+}
+</style>

@@ -5,6 +5,7 @@ import { getImage } from "astro:assets";
 import logo from "../../assets/site/logo.png";
 import site from "../../data/site.json";
 const lg = await getImage({ src: logo, width: 192, format: "png" });
+const ORDERING = import.meta.env.PUBLIC_ORDERING === "1"; // TBH ordering add-on (test builds only)
 ---
 <!doctype html>
 <html lang="es">
@@ -74,7 +75,7 @@ const lg = await getImage({ src: logo, width: 192, format: "png" });
   <canvas class="story-c" id="story-c" width="1080" height="1920"></canvas>
 </div>
 
-<script is:inline define:vars={{ LOGO: lg.src, SITE: site }}>
+<script is:inline define:vars={{ LOGO: lg.src, SITE: site, ORDERING }}>
 (() => {
   "use strict";
   const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -154,6 +155,7 @@ const lg = await getImage({ src: logo, width: 192, format: "png" });
         <div style="flex:1"><div class="big">${esc(st.txt)}</div><small style="color:var(--ink-3)">Así lo ven tus clientes en la web</small></div></div>
       ${soldOut.length ? `<p class="empty-note" style="margin-top:12px">Agotado hoy: <b>${soldOut.map((i) => esc(i.name)).join(", ")}</b>. Mañana vuelven solos a la carta.</p>` : ""}
       <h2 class="sec">¿Qué quieres cambiar?</h2>
+      ${ORDERING ? `<a class="tile red wide" href="/panel/pedidos" style="margin-bottom:12px"><span class="ic"><svg><use href="#i-check"/></svg></span><span><b>Pedidos para recoger</b><small>Pedidos online de hoy · Aceptar y avisar</small></span></a>` : ""}
       <div class="tiles">
         <a class="tile red" href="#carta"><span class="ic"><svg><use href="#i-menu"/></svg></span><b>La carta</b><small>Platos, precios, ingredientes</small></a>
         <a class="tile" href="#horario"><span class="ic"><svg><use href="#i-clock"/></svg></span><b>Horario</b><small>Días y horas</small></a>
