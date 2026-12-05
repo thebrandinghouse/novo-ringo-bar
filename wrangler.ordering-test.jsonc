@@ -19,7 +19,7 @@
     "GITHUB_REPO": "thebrandinghouse/novo-ringo-bar",
     "GITHUB_BRANCH": "ordering",
     "SITE_TZ": "Europe/Madrid",
-    "PANEL_EMAILS": "mark@thebrandinghouseusa.com",
+    "PANEL_EMAILS": "ringobaroe@gmail.com,mark@thebrandinghouseusa.com",
     "PANEL_MAIL_FROM": "Panel Ringo <panel@ringopizzeria.com>",
     "ORDER_NOTIFY": "mark@thebrandinghouseusa.com",
     "ORDER_TEST": "1",
