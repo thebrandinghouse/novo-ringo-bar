@@ -6,7 +6,7 @@
   "compatibility_date": "2026-11-01",
   "compatibility_flags": ["nodejs_compat"],
   // Serve /carta from carta/index.html without redirecting to /carta/ (site uses trailingSlash: "never")
-  "assets": { "html_handling": "drop-trailing-slash", "not_found_handling": "404-page" },
+  "assets": { "html_handling": "drop-trailing-slash", "not_found_handling": "404-page", "run_worker_first": ["/api/*"] },
   "observability": { "enabled": true },
   "workers_dev": true,
   // Secrets (wrangler secret put / dashboard): GITHUB_TOKEN (fine-grained, novo-ringo-bar Contents R/W), PANEL_SECRET, RESEND_API_KEY
