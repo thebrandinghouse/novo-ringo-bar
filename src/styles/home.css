@@ -163,3 +163,25 @@ address{font-style:normal;font-size:19px;line-height:1.5;margin-bottom:22px}
 .facts div{border:0!important;margin:0!important;padding:0!important}
 /* Landscape hero photo: keep the whole pizza in frame on desktop */
 @media (min-width:981px){.hero-photo>img{aspect-ratio:1/1;object-position:50% 60%}}
+
+/* UX round 1 */
+.lede-short{display:none}
+.rating-chip{display:inline-flex;align-items:center;gap:8px;margin:-22px 0 30px;font-size:14.5px;color:var(--ink-2);text-decoration:none}
+.rating-chip b{color:var(--ink);font-weight:700}
+.rating-chip:hover b{color:var(--tomato)}
+.stars{color:#E8A33D;letter-spacing:1px}
+.rating-big{display:flex;align-items:baseline;flex-wrap:wrap;gap:10px;margin:0 0 14px!important;color:var(--ink-2)!important}
+.rating-big .stars{font-size:20px;align-self:center}
+.rating-big b{font:600 40px/1 var(--serif);color:var(--ink)}
+.rating-big span:last-child{font-size:15px}
+.hours td{vertical-align:top}
+.hours .shift{display:block;white-space:nowrap}
+.hours .shift+.shift{margin-top:4px}
+@media (max-width:640px){
+  .lede-long{display:none}
+  .lede-short{display:inline}
+  .hero .lede{font-size:17px;margin-bottom:22px}
+  .hero-photo>img{aspect-ratio:16/10}
+  .hero h1{margin-bottom:12px}
+  .rating-chip{margin:-6px 0 24px}
+}

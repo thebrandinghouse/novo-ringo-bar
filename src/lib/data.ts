@@ -13,7 +13,10 @@ export type Item = {
   id: string; cat: string; name: string; name_en: string; desc: string; desc_en: string;
   price: number | null; priceMax?: number | null; sizes?: Size[];
   tags: string[]; status: "on" | "off"; soldOutOn: string | null; photo: string | null;
+  allergens?: string[];
 };
+/** The 14 allergens EU Regulation 1169/2011 requires restaurants to declare. */
+export const ALLERGENS: Record<string, { es: string; en: string }> = {"gluten": {"es": "Gluten", "en": "Gluten"}, "crustaceos": {"es": "Crustáceos", "en": "Crustaceans"}, "huevo": {"es": "Huevo", "en": "Egg"}, "pescado": {"es": "Pescado", "en": "Fish"}, "cacahuetes": {"es": "Cacahuetes", "en": "Peanuts"}, "soja": {"es": "Soja", "en": "Soy"}, "lacteos": {"es": "Lácteos", "en": "Milk"}, "frutos-secos": {"es": "Frutos de cáscara", "en": "Tree nuts"}, "apio": {"es": "Apio", "en": "Celery"}, "mostaza": {"es": "Mostaza", "en": "Mustard"}, "sesamo": {"es": "Sésamo", "en": "Sesame"}, "sulfitos": {"es": "Sulfitos", "en": "Sulphites"}, "altramuces": {"es": "Altramuces", "en": "Lupin"}, "moluscos": {"es": "Moluscos", "en": "Molluscs"}};
 export type Category = { id: string; es: string; en: string; visible: boolean };
 export type Closure = { id: string; from: string; to: string; reason: string; msg_es: string; msg_en: string };
 export type Shift = [string, string];

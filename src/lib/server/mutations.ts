@@ -1,7 +1,7 @@
 // Validated edits for Panel Ringo. Each edit returns the files to write and a change record
 // holding the previous value of exactly what changed, so "Deshacer" restores only that.
 import crypto from "node:crypto";
-import type { Item, Category, Closure, Shift, Size } from "../data";
+import { ALLERGENS, type Item, type Category, type Closure, type Shift, type Size } from "../data";
 
 export const FILES = { menu: "src/data/menu.json", hours: "src/data/hours.json", closures: "src/data/closures.json", changes: "src/data/changes.json" } as const;
 export type Menu = { categories: Category[]; items: Item[] };
@@ -54,6 +54,7 @@ export function cleanItem(raw: Record<string, unknown>, s: State, existing?: Ite
   const priceMax = !sizes.length && raw.priceMax !== "" && raw.priceMax != null ? money(raw.priceMax, "Precio hasta") : null;
   must(priceMax == null || (price != null && priceMax > price), "«Hasta» debe ser mayor que el precio");
   const tags = Array.isArray(raw.tags) ? [...new Set((raw.tags as string[]).filter((t) => TAGS.includes(t)))] : [];
+  const allergens = Array.isArray(raw.allergens) ? Object.keys(ALLERGENS).filter((a) => (raw.allergens as string[]).includes(a)) : (existing?.allergens ?? []);
   const status = raw.status === "off" ? "off" : "on";
   const soldOutOn = raw.soldOut === true ? todayMadrid() : raw.soldOut === false ? null : (existing?.soldOutOn ?? null);
   const taken = new Set(s.menu.items.map((i) => i.id));
@@ -66,6 +67,7 @@ export function cleanItem(raw: Record<string, unknown>, s: State, existing?: Ite
     desc_en: str(raw.desc_en, 400, "English ingredients"),
     price, ...(priceMax != null ? { priceMax } : {}), ...(sizes.length ? { sizes } : {}),
     tags, status, soldOutOn,
+    ...(allergens.length ? { allergens } : {}),
     photo: typeof raw.photo === "string" && /^[a-z0-9-]+\.(jpg|png|webp)$/.test(raw.photo) ? raw.photo : (existing?.photo ?? null),
   };
 }
@@ -93,6 +95,7 @@ export function saveItem(s: State, who: string, raw: Record<string, unknown>) {
     if (before.soldOutOn !== it.soldOutOn) diffs.push(it.soldOutOn ? "agotado hoy" : "disponible");
     if (before.photo !== it.photo) diffs.push("foto");
     if (JSON.stringify(before.tags) !== JSON.stringify(it.tags)) diffs.push("etiquetas");
+    if (JSON.stringify(before.allergens ?? []) !== JSON.stringify(it.allergens ?? [])) diffs.push("alérgenos");
     if (before.name_en !== it.name_en || before.desc_en !== it.desc_en) diffs.push("inglés");
     if (!diffs.length) throw new Invalid("No has cambiado nada.");
     summary = `${it.name}: ${diffs.join(", ")}`;
