@@ -5,6 +5,7 @@ import { site, hours, closures, type Lang } from "../lib/data";
 import { T, ROUTES } from "../lib/i18n";
 import Icons from "../components/Icons.astro";
 import logo from "../assets/site/logo.png";
+import tbhLogo from "../assets/site/tbh-logo-blanco.png";
 import ogDefault from "../assets/site/p4.jpg";
 
 interface Props {
@@ -19,6 +20,8 @@ interface Props {
 }
 const { lang, title, description, path, altPath, jsonld, current = "home", ogImage = ogDefault } = Astro.props;
 const t = T[lang];
+const tbh = await getImage({ src: tbhLogo, width: 240, format: "webp" });
+const tbhUrl = `https://thebrandinghouse.mx${lang === "en" ? "/en" : "/"}?utm_source=ringopizzeria.com&utm_medium=referral&utm_campaign=web-credit`;
 const other: Lang = lang === "es" ? "en" : "es";
 const canonical = new URL(path, site.url).href;
 const alt = new URL(altPath, site.url).href;
@@ -99,7 +102,13 @@ const runtime = { hours: hours.week, closures, t: { open: t.open, opens: t.opens
           <a href={altPath} hreflang={other}>{t.langSwitch}</a>
         </div>
       </div>
-      <p class="fine">{t.footerNote}. {lang === "es" ? "Web por" : "Website by"} The Branding House.</p>
+      <div class="footer-credit">
+        <p class="fine">{t.footerNote}.</p>
+        <a class="tbh-credit" href={tbhUrl} target="_blank" rel="noopener">
+          <span>{lang === "es" ? "Diseño y web por" : "Design & website by"}</span>
+          <img src={tbh.src} alt="The Branding House" width="120" height="54" loading="lazy" decoding="async">
+        </a>
+      </div>
     </div>
   </footer>
 
