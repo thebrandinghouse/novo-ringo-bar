@@ -124,3 +124,10 @@ dialog.viewer::backdrop{background:rgba(28,23,20,.72)}
 .rev-ask .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px 28px;flex-wrap:wrap}
 .rev-ask p{margin:0;font-size:16.5px;line-height:1.5;color:var(--ink-2)}
 .rev-ask b{color:var(--ink)}
+
+/* UX round 1: photo placeholders + allergens */
+.thumb.ph{display:grid;place-items:center;cursor:default;color:#D9A48F;background:#F3E9DC}
+.thumb.ph svg{width:46%;height:46%}
+.dish p.alg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.alg .a{font:600 11.5px/1 var(--sans);color:var(--ink-2);background:#F3E9DC;border:1px solid #E4D6C3;padding:4px 7px;border-radius:999px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

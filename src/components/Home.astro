@@ -33,6 +33,7 @@ const picks = menu.items.filter((i) => i.status !== "off" && (i.tags.includes("c
   .slice(0, 5);
 const meatFree = menu.items.filter((i) => i.status !== "off" && i.tags.includes("sincarne")).map((i) => nameOf(i, lang));
 const leadCat = cats[0];
+const rating = site.googleRating?.value ? site.googleRating.value.toLocaleString(es ? "es-ES" : "en-GB", { minimumFractionDigits: 1 }) : null;
 
 const title = es
   ? "Pizzería Ringo · Pizza italiana en Valencia (Campanar) | A domicilio"
@@ -85,11 +86,12 @@ const gallery = [
       <div>
         <p class="eyebrow">{es ? "Pizzería italiana · Campanar, València" : "Italian pizzeria · Campanar, Valencia"}</p>
         <h1>{es ? <Fragment>La auténtica pizza <em>italiana</em> en Valencia.</Fragment> : <Fragment>Authentic <em>Italian</em> pizza in Valencia.</Fragment>}</h1>
-        <p class="lede">{intro}</p>
+        <p class="lede"><span class="lede-long">{intro}</span><span class="lede-short">{es ? `Pizza italiana de verdad, hecha por ${site.pizzaiolo} en Campanar. Para comer aquí, recoger o a domicilio.` : `Real Italian pizza, made by ${site.pizzaiolo} in Campanar. Eat in, pick up or get it delivered.`}</span></p>
         <div class="ctas">
           <a class="btn btn-primary order-cta" href={site.glovo} target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-bag"/></svg>{t.order}</a>
           <a class="btn btn-ghost" href={R.carta}>{es ? "Ver la carta" : "See the menu"} <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
         </div>
+        {rating && <a class="rating-chip" href={site.maps} target="_blank" rel="noopener"><span class="stars" aria-hidden="true">★★★★★</span><b>{rating}</b> {es ? "en Google" : "on Google"}</a>}
         <dl class="facts">
           <div><dt>{t.today}</dt><dd data-today>{hoursLine(1)}</dd></div>
           <div><dt>{es ? "Dirección" : "Address"}</dt><dd><a href={site.directions}>{site.address.street.replace("Carrer de ", "C/ ")}</a></dd></div>
@@ -170,7 +172,7 @@ const gallery = [
         ))}
       </div>
       <div class="insta">
-        <span>{site.instagramHandle} {es ? "en Instagram" : "on Instagram"}</span>
+        <span>{es ? "Síguenos en Instagram" : "Follow us on Instagram"}</span>
         <a class="btn btn-ghost" href={site.instagram} rel="noopener">{es ? "Ver Instagram" : "See Instagram"} <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
       </div>
     </div>
@@ -180,6 +182,7 @@ const gallery = [
     <div class="wrap">
       <div>
         <p class="eyebrow">{es ? "Reseñas en Google" : "Google reviews"}</p>
+        {rating && <p class="rating-big"><span class="stars" aria-hidden="true">★★★★★</span><b>{rating}</b><span>{es ? "de 5 en Google" : "out of 5 on Google"}</span></p>}
         <h2 id="rev-h">{es ? <Fragment>¿Ya has probado <em>nuestra pizza?</em></Fragment> : <Fragment>Tried <em>our pizza?</em></Fragment>}</h2>
         <p>{es
           ? `Tu reseña en Google ayuda a otros vecinos de ${site.address.neighbourhood} a encontrarnos. Tardas un minuto, y a ${site.pizzaiolo} le alegra el día.`
@@ -199,7 +202,7 @@ const gallery = [
         <div>
           <h3>{es ? "Horario" : "Opening hours"}</h3>
           <table class="hours"><tbody data-hours>
-            {DAYS[lang].map((d, i) => <tr class={hours.week[i].length ? "" : "closed"}><td>{d[0].toUpperCase() + d.slice(1)}</td><td>{hoursLine(i)}</td></tr>)}
+            {DAYS[lang].map((d, i) => <tr class={hours.week[i].length ? "" : "closed"}><td>{d[0].toUpperCase() + d.slice(1)}</td><td>{hours.week[i].length ? hours.week[i].map((s) => <span class="shift">{s.join(" – ")}</span>) : t.closedDay}</td></tr>)}
           </tbody></table>
           {closedDays.length > 0 && <p class="menu-note" style="margin-top:14px">{es ? "Festivos y vacaciones: lo avisamos aquí arriba y en Google." : "Holidays and closures are announced at the top of this page and on Google."}</p>}
         </div>

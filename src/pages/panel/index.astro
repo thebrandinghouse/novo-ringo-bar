@@ -83,6 +83,7 @@ const lg = await getImage({ src: logo, width: 192, format: "png" });
   const priceOf = (i) => i.sizes?.length ? `${num(Math.min(...i.sizes.map((s) => s.price)))} – ${num(Math.max(...i.sizes.map((s) => s.price)))} €` : i.priceMax ? `${num(i.price)} – ${num(i.priceMax)} €` : `${num(i.price)} €`;
   const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
   const DAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+  const ALG = [["gluten", "Gluten"], ["crustaceos", "Crustáceos"], ["huevo", "Huevo"], ["pescado", "Pescado"], ["cacahuetes", "Cacahuetes"], ["soja", "Soja"], ["lacteos", "Lácteos"], ["frutos-secos", "Frutos de cáscara"], ["apio", "Apio"], ["mostaza", "Mostaza"], ["sesamo", "Sésamo"], ["sulfitos", "Sulfitos"], ["altramuces", "Altramuces"], ["moluscos", "Moluscos"]];
   const TAGS = [["casa", "De la casa"], ["top", "Favorita"], ["picante", "Picante"], ["nuevo", "Nuevo"], ["sincarne", "Sin carne"]];
   const LIVE = "Guardado · se verá en la web en 1–2 minutos";
   let S = null, catFilter = "all", draft = null, busy = false;
@@ -241,6 +242,9 @@ const lg = await getImage({ src: logo, width: 192, format: "png" });
         <p class="help" id="e-avail-help"></p></div>
       <div class="field"><span>Etiquetas <em>(opcional)</em></span>
         <div class="tagpick" id="e-tags">${TAGS.map(([k, l]) => `<button type="button" data-t="${k}" class="${draft.tags.includes(k) ? "on" : ""}">${l}</button>`).join("")}</div></div>
+      <div class="field"><span>Alérgenos <em>(marca los que lleva)</em></span>
+        <div class="tagpick alg" id="e-alg">${ALG.map(([k, l]) => `<button type="button" data-t="${k}" class="${(draft.allergens || []).includes(k) ? "on" : ""}">${l}</button>`).join("")}</div>
+        <p class="help">Salen en la carta debajo del plato. Si no marcas ninguno, no se muestra nada y queda el aviso general.</p></div>
       <details class="en" ${draft.name_en && draft.name_en !== draft.name ? "" : ""}><summary>Versión en inglés <small>opcional</small></summary>
         <div class="in">
           <label class="field"><span>Name</span><input class="inp" id="e-name-en" maxlength="80" value="${esc(draft.name_en)}"></label>
@@ -254,7 +258,7 @@ const lg = await getImage({ src: logo, width: 192, format: "png" });
     drawPriceBox(); setSeg("#e-mode", draft.mode); setAvail(draft.avail); preview();
     $("#e-mode").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; readPrice(); draft.mode = b.dataset.v; setSeg("#e-mode", draft.mode); drawPriceBox(); preview(); };
     $("#e-avail").onclick = (e) => { const b = e.target.closest("button"); b && setAvail(b.dataset.v); };
-    $("#e-tags").onclick = (e) => { const b = e.target.closest("button"); b && b.classList.toggle("on"); };
+    $("#e-tags").onclick = $("#e-alg").onclick = (e) => { const b = e.target.closest("button"); b && b.classList.toggle("on"); };
     el.oninput = preview;
     $$("[data-photo-in]").forEach((inp) => inp.addEventListener("change", () => pickPhoto(inp.files[0])));
     $("#save").onclick = savePlato;
@@ -306,7 +310,7 @@ const lg = await getImage({ src: logo, width: 192, format: "png" });
     const body = {
       id: draft.id, name: $("#e-name").value, cat: $("#e-cat").value, desc: $("#e-desc").value,
       name_en: $("#e-name-en").value === draft.name && $("#e-name").value !== draft.name ? "" : $("#e-name-en").value, desc_en: $("#e-desc-en").value,
-      tags: $$("#e-tags button.on").map((b) => b.dataset.t), status: draft.avail === "off" ? "off" : "on", soldOut: draft.avail === "sold",
+      tags: $$("#e-tags button.on").map((b) => b.dataset.t), allergens: $$("#e-alg button.on").map((b) => b.dataset.t), status: draft.avail === "off" ? "off" : "on", soldOut: draft.avail === "sold",
       price: draft.mode === "sizes" ? null : draft.price, priceMax: draft.mode === "range" ? draft.priceMax : null,
       sizes: draft.mode === "sizes" ? draft.sizes.filter((s) => s.es || s.price !== "") : undefined,
     };

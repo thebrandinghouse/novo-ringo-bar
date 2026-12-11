@@ -2,7 +2,7 @@
 import "../styles/carta.css";
 import { Image, getImage } from "astro:assets";
 import Base from "../layouts/Base.astro";
-import { site, menu, visibleCats, nameOf, descOf, catName, priceLabel, photoOf, hoursSummary, lastUpdated, fmtDate, type Lang } from "../lib/data";
+import { site, menu, visibleCats, nameOf, descOf, catName, priceLabel, photoOf, hoursSummary, lastUpdated, fmtDate, ALLERGENS, type Lang } from "../lib/data";
 import { T, ROUTES } from "../lib/i18n";
 import { restaurant, menuSchema, breadcrumbs, graph } from "../lib/seo";
 import hero from "../assets/site/hero-pesto-burrata.jpg";
@@ -96,15 +96,19 @@ for (const i of cats.flatMap((c) => c.items)) {
           <div class="cat-head"><h2 id={`h-${c.id}`}>{catName(c, lang)}</h2><small>{c.items.length} {es ? "platos" : "items"}</small></div>
           {NOTES[c.id] && <p class="cat-note">{NOTES[c.id]}</p>}
           <div class="dishes">
-            {c.items.map((i) => {
+            {c.items.map((i, _n, all) => {
               const p = photoOf(i);
+              const ph = !p && all.some((x) => photoOf(x));
+              const alg = (i.allergens ?? []).filter((a) => ALLERGENS[a]);
               return (
-                <article class={`dish ${p ? "has-photo" : ""}`} id={`p-${i.id}`} data-soldout={i.soldOutOn ?? undefined}>
+                <article class={`dish ${p || ph ? "has-photo" : ""}`} id={`p-${i.id}`} data-soldout={i.soldOutOn ?? undefined}>
                   {p && <button class="thumb" type="button" data-view={i.id} aria-label={`${nameOf(i, lang)}: ${es ? "ver foto" : "view photo"}`}><Image src={p} alt="" width={160} height={160} fit="cover" /></button>}
+                  {ph && <span class="thumb ph" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M24 42 8.5 13.5a31 31 0 0 1 31 0Z"/><path d="M10.6 17.4a27 27 0 0 1 26.8 0"/><circle cx="20" cy="23" r="2.2"/><circle cx="28" cy="25" r="2.2"/><circle cx="24" cy="32" r="2.2"/></svg></span>}
                   <div>
                     <h3>{nameOf(i, lang)}{i.tags.filter((g) => g !== "sincarne" || c.id === "pizzas" || c.id === "calzones").map((g) => <span class={`tag ${g}`}>{t.tags[g] ?? g}</span>)}</h3>
                     {descOf(i, lang) && <p>{descOf(i, lang)}</p>}
                     {i.sizes?.length ? <p class="sizes">{i.sizes.map((s) => `${es ? s.es : s.en || s.es} ${s.price.toLocaleString("es-ES", { minimumFractionDigits: 2 })} €`).join(" · ")}</p> : null}
+                    {alg.length ? <p class="alg"><span class="sr">{es ? "Alérgenos:" : "Allergens:"}</span>{alg.map((a) => <span class="a">{ALLERGENS[a][lang]}</span>)}</p> : null}
                   </div>
                   <span class="price">{priceLabel(i)}</span>
                 </article>
