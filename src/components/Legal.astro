@@ -1,0 +1,149 @@
+---
+// Legal pages (aviso legal, privacidad, cookies) in ES and EN.
+// Holder data lives in site.json → legal, so the owner details are edited in one place.
+import Base from "../layouts/Base.astro";
+import { graph, website } from "../lib/seo";
+import { site, type Lang } from "../lib/data";
+import "../styles/legal.css";
+
+export type Kind = "aviso" | "privacidad" | "cookies";
+interface Props { lang: Lang; kind: Kind }
+const { lang, kind } = Astro.props;
+const es = lang === "es";
+const L = site.legal;
+const P = {
+  aviso: { es: "/aviso-legal", en: "/en/legal-notice" },
+  privacidad: { es: "/privacidad", en: "/en/privacy" },
+  cookies: { es: "/cookies", en: "/en/cookies" },
+};
+const path = P[kind][lang];
+const altPath = P[kind][es ? "en" : "es"];
+const TITLES = {
+  aviso: { es: "Aviso legal", en: "Legal notice" },
+  privacidad: { es: "Política de privacidad", en: "Privacy policy" },
+  cookies: { es: "Política de cookies", en: "Cookie policy" },
+};
+const h1 = TITLES[kind][lang];
+const addr = `${site.address.street}, ${site.address.postalCode} ${site.address.city} (Valencia, ${es ? "España" : "Spain"})`;
+const reviewed = new Date(L.reviewed + "T12:00:00Z").toLocaleDateString(es ? "es-ES" : "en-GB", { day: "numeric", month: "long", year: "numeric" });
+const pending = es ? "pendiente" : "pending";
+---
+<Base lang={lang} title={`${h1} · ${site.name}`} description={es ? `${h1} de ${site.name}, ${site.address.city}.` : `${h1} of ${site.name}, Valencia.`} path={path} altPath={altPath} jsonld={graph(website(lang))}>
+  <section class="texto-legal"><div class="wrap">
+    <p class="kicker">{site.name}</p>
+    <h1>{h1}</h1>
+    <p class="upd">{es ? "Última revisión" : "Last reviewed"}: {reviewed}</p>
+
+    <div class="who">
+      <dl>
+        <dt>{es ? "Titular" : "Owner"}</dt><dd>{L.holder}</dd>
+        <dt>NIF</dt><dd>{L.taxId}</dd>
+        <dt>{es ? "Domicilio" : "Address"}</dt><dd>{addr}</dd>
+        <dt>{es ? "Teléfono" : "Phone"}</dt><dd><a href={`tel:${site.phone}`}>{site.phoneDisplay}</a></dd>
+        <dt>Email</dt><dd>{L.email ? <a href={`mailto:${L.email}`}>{L.email}</a> : <mark>[{pending}]</mark>}</dd>
+      </dl>
+    </div>
+
+    {kind === "aviso" && (es ? (
+      <>
+        <h2>1. Datos identificativos</h2>
+        <p>En cumplimiento del artículo 10 de la Ley 34/2002, de Servicios de la Sociedad de la Información y de Comercio Electrónico (LSSI-CE), te informamos de que este sitio web, {site.url.replace("https://", "")}, pertenece al titular indicado arriba, que opera el restaurante {site.name} en Campanar, València.</p>
+        <h2>2. Objeto</h2>
+        <p>La web informa sobre el restaurante: carta, precios, horario, ubicación y formas de contacto y de pedido. No se venden productos ni se hacen pagos a través de ella.</p>
+        <h2>3. Carta, precios y alérgenos</h2>
+        <p>Mantenemos la carta al día, pero platos, precios y horarios pueden cambiar. Si hay diferencias, vale la información que te demos en el local o por teléfono. Si tienes alguna alergia o intolerancia, pregúntanos antes de pedir.</p>
+        <h2>4. Pedidos a domicilio</h2>
+        <p>Los pedidos a domicilio se hacen a través de plataformas de terceros (por ejemplo, Glovo), que se rigen por sus propias condiciones.</p>
+        <h2>5. Propiedad intelectual</h2>
+        <p>Los textos, fotografías, logotipos y diseño de esta web pertenecen al titular o se usan con permiso de sus autores. No se pueden copiar ni reutilizar sin autorización.</p>
+        <h2>6. Enlaces externos</h2>
+        <p>La web enlaza a servicios de terceros (Google Maps, Glovo, Instagram, Facebook). No somos responsables de su contenido ni de cómo tratan tus datos; consulta sus condiciones y políticas.</p>
+        <h2>7. Responsabilidad</h2>
+        <p>Hacemos lo posible para que la web funcione bien y su información sea correcta, pero no podemos garantizar que esté siempre disponible o libre de errores.</p>
+        <h2>8. Legislación aplicable</h2>
+        <p>Este aviso legal se rige por la legislación española.</p>
+        <p class="see">Más información: <a href={P.privacidad.es}>Política de privacidad</a> · <a href={P.cookies.es}>Política de cookies</a></p>
+      </>
+    ) : (
+      <>
+        <h2>1. Who we are</h2>
+        <p>In line with article 10 of Spanish Law 34/2002 on Information Society Services (LSSI-CE), this website, {site.url.replace("https://", "")}, belongs to the owner listed above, who runs {site.name} in Campanar, Valencia.</p>
+        <h2>2. Purpose</h2>
+        <p>The website gives information about the restaurant: menu, prices, opening hours, location and ways to contact us or order. Nothing is sold or paid for on this website.</p>
+        <h2>3. Menu, prices and allergens</h2>
+        <p>We keep the menu up to date, but dishes, prices and hours may change. If anything differs, the information given at the restaurant or by phone applies. If you have an allergy or intolerance, please ask us before ordering.</p>
+        <h2>4. Delivery orders</h2>
+        <p>Delivery orders are placed through third-party platforms (for example Glovo), which have their own terms.</p>
+        <h2>5. Intellectual property</h2>
+        <p>The texts, photos, logos and design of this website belong to the owner or are used with their authors' permission. They may not be copied or reused without permission.</p>
+        <h2>6. External links</h2>
+        <p>The website links to third-party services (Google Maps, Glovo, Instagram, Facebook). We are not responsible for their content or how they handle your data; please check their own terms and policies.</p>
+        <h2>7. Liability</h2>
+        <p>We do our best to keep the website working and its information correct, but we cannot guarantee it will always be available or error-free.</p>
+        <h2>8. Governing law</h2>
+        <p>This legal notice is governed by Spanish law. The Spanish version prevails in case of doubt.</p>
+        <p class="see">See also: <a href={P.privacidad.en}>Privacy policy</a> · <a href={P.cookies.en}>Cookie policy</a></p>
+      </>
+    ))}
+
+    {kind === "privacidad" && (es ? (
+      <>
+        <h2>1. Responsable del tratamiento</h2>
+        <p>El responsable de tus datos es el titular indicado arriba. Puedes contactar con él en la dirección, el teléfono o el email de esta página.</p>
+        <h2>2. Qué datos tratamos</h2>
+        <p>Esta web no tiene formularios ni cuentas de cliente, y no usa herramientas de analítica ni de publicidad. Solo tratamos tus datos si tú nos contactas (por teléfono, email o en el local), y únicamente los que nos des: normalmente tu nombre, tu teléfono y lo que nos pidas.</p>
+        <h2>3. Para qué y con qué base legal</h2>
+        <p>Usamos esos datos solo para atenderte: responder tu consulta o gestionar tu reserva o pedido. La base legal es tu propia solicitud y la relación que inicias con nosotros (art. 6.1.b del RGPD). No los usamos para enviarte publicidad.</p>
+        <h2>4. Cuánto tiempo los guardamos</h2>
+        <p>El tiempo necesario para atenderte. Después se borran, salvo que una ley nos obligue a conservarlos durante más tiempo (por ejemplo, datos de una factura).</p>
+        <h2>5. Con quién se comparten</h2>
+        <p>No vendemos ni cedemos tus datos a nadie, salvo obligación legal. La web está alojada en Cloudflare, que puede registrar datos técnicos de la conexión (como la dirección IP) para que la web funcione y esté protegida. Cloudflare es una empresa de EE. UU. adherida al Marco de Privacidad de Datos UE-EE. UU. Si pides a través de Glovo, Glovo tratan tus datos según sus propias políticas.</p>
+        <h2>6. Tus derechos</h2>
+        <p>Puedes pedirnos acceder a tus datos, corregirlos, borrarlos, oponerte a su uso, limitarlo o recibirlos en un formato portable. Escríbenos o llámanos con los datos de contacto de esta página. Si crees que no hemos tratado bien tus datos, puedes reclamar ante la Agencia Española de Protección de Datos (<a href="https://www.aepd.es" rel="noopener" target="_blank">www.aepd.es</a>).</p>
+        <p class="see">Más información: <a href={P.aviso.es}>Aviso legal</a> · <a href={P.cookies.es}>Política de cookies</a></p>
+      </>
+    ) : (
+      <>
+        <h2>1. Data controller</h2>
+        <p>The controller of your data is the owner listed above. You can reach them at the address, phone or email on this page.</p>
+        <h2>2. What data we handle</h2>
+        <p>This website has no forms or customer accounts, and it uses no analytics or advertising tools. We only handle your data if you contact us (by phone, email or in person), and only what you give us: usually your name, phone number and your request.</p>
+        <h2>3. Why, and on what legal basis</h2>
+        <p>We use that data only to help you: to answer your question or handle your booking or order. The legal basis is your own request and the relationship you start with us (art. 6.1(b) GDPR). We do not use it to send you advertising.</p>
+        <h2>4. How long we keep it</h2>
+        <p>Only as long as needed to help you. After that it is deleted, unless a law requires us to keep it longer (for example, invoice details).</p>
+        <h2>5. Who we share it with</h2>
+        <p>We do not sell or pass on your data, unless required by law. The website is hosted by Cloudflare, which may log technical connection data (such as your IP address) to run and protect the site. Cloudflare is a US company certified under the EU-US Data Privacy Framework. If you order through Glovo, Glovo handles your data under their own policies.</p>
+        <h2>6. Your rights</h2>
+        <p>You can ask to access, correct or delete your data, object to or restrict its use, or receive it in a portable format. Contact us using the details on this page. If you think we have not handled your data properly, you can complain to the Spanish Data Protection Agency (<a href="https://www.aepd.es" rel="noopener" target="_blank">www.aepd.es</a>).</p>
+        <p class="see">See also: <a href={P.aviso.en}>Legal notice</a> · <a href={P.cookies.en}>Cookie policy</a></p>
+      </>
+    ))}
+
+    {kind === "cookies" && (es ? (
+      <>
+        <h2>1. ¿Usa cookies esta web?</h2>
+        <p>Para los visitantes, no. La web pública no instala cookies ni usa herramientas de analítica, publicidad o seguimiento. Por eso no te mostramos ningún aviso para aceptar cookies.</p>
+        <h2>2. Panel privado</h2>
+        <p>El panel con el que el restaurante actualiza la carta usa una cookie técnica (<code>tbh_panel</code>) para mantener la sesión iniciada, y guarda en el navegador el email de acceso para no tener que escribirlo cada vez. Solo afecta a las personas autorizadas que entran en el panel, nunca a los visitantes. Al ser estrictamente necesaria, no requiere consentimiento (art. 22.2 de la LSSI-CE).</p>
+        <h2>3. Servicios externos</h2>
+        <p>Si sigues un enlace a Google Maps, Glovo, Instagram o Facebook, esos servicios pueden usar sus propias cookies. Consulta sus políticas.</p>
+        <h2>4. Cómo borrar cookies</h2>
+        <p>Puedes ver y borrar las cookies en la configuración de tu navegador.</p>
+        <p class="see">Más información: <a href={P.aviso.es}>Aviso legal</a> · <a href={P.privacidad.es}>Política de privacidad</a></p>
+      </>
+    ) : (
+      <>
+        <h2>1. Does this website use cookies?</h2>
+        <p>Not for visitors. The public website sets no cookies and uses no analytics, advertising or tracking tools. That is why we don't show you a cookie banner.</p>
+        <h2>2. Private panel</h2>
+        <p>The panel the restaurant uses to update its menu sets one technical cookie (<code>tbh_panel</code>) to keep the session signed in, and stores the login email in the browser so it doesn't have to be typed every time. This only affects authorised people who sign in to the panel, never visitors. Being strictly necessary, it needs no consent (art. 22.2 LSSI-CE).</p>
+        <h2>3. External services</h2>
+        <p>If you follow a link to Google Maps, Glovo, Instagram or Facebook, those services may use their own cookies. Please check their policies.</p>
+        <h2>4. Deleting cookies</h2>
+        <p>You can see and delete cookies in your browser settings.</p>
+        <p class="see">See also: <a href={P.aviso.en}>Legal notice</a> · <a href={P.privacidad.en}>Privacy policy</a></p>
+      </>
+    ))}
+  </div></section>
+</Base>

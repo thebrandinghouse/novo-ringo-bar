@@ -131,3 +131,8 @@ footer address a{text-decoration:underline;text-underline-offset:3px}
   .langlink{grid-area:lang;align-self:center}
   .top .btn{grid-area:btn;align-self:center;white-space:nowrap}
 }
+
+/* Legal links in footer */
+footer .legal-links{margin-top:6px}
+footer .legal-links a{color:#A89C90;text-decoration:none;display:inline-block;padding:6px 2px;min-height:24px}
+footer .legal-links a:hover{color:#fff;text-decoration:underline}

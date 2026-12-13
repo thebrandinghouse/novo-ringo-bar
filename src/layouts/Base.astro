@@ -103,7 +103,12 @@ const runtime = { hours: hours.week, closures, t: { open: t.open, opens: t.opens
         </div>
       </div>
       <div class="footer-credit">
-        <p class="fine">{t.footerNote}.</p>
+        <div class="fine-wrap">
+          <p class="fine">{t.footerNote}.</p>
+          <p class="fine legal-links">{lang === "es"
+            ? <><a href="/aviso-legal">Aviso legal</a> · <a href="/privacidad">Privacidad</a> · <a href="/cookies">Cookies</a></>
+            : <><a href="/en/legal-notice">Legal notice</a> · <a href="/en/privacy">Privacy</a> · <a href="/en/cookies">Cookies</a></>}</p>
+        </div>
         <a class="tbh-credit" href={tbhUrl} target="_blank" rel="noopener">
           <span>{lang === "es" ? "Diseño y web por" : "Design & website by"}</span>
           <img src={tbh.src} alt="The Branding House" width="120" height="54" loading="lazy" decoding="async">
